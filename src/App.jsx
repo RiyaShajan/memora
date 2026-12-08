@@ -1,6 +1,9 @@
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./App.css";
+import Dashboard from "./Dashboard";
+import { getProgress, saveProgress } from "./api";
+import AuthPanel from "./AuthPanel";
 import KimGame from "./KimGame";
 import Leitner from "./Leitner";
 import Blurting from "./Blurting";
@@ -41,8 +44,41 @@ const games = [
 function App() {
   const [dark, setDark] = useState(true);
   const [activeGame, setActiveGame] = useState(null);
+  const [user, setUser] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
 
+  const [progress, setProgress] = useState(null);
+  const [sync, setSync] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const pending = useRef(Promise.resolve());
+  const latest = useRef({});
+  const generation = useRef(0);
+  useEffect(() => {
+    const version = ++generation.current;
+    setProgress(null); latest.current = {}; setSync("");
+    if (!user) return;
+    setSync("Loading your training data…");
+    getProgress(user.token).then(data => {
+      if (generation.current !== version) return;
+      latest.current = data; setProgress(data); setSync("");
+    }).catch(() => { if (generation.current === version) setSync("Unable to load progress. Retry or sign in again."); });
+    return () => { generation.current++; };
+  }, [user, loadAttempt]);
+  function persist(activity, data) {
+    if (!user || !progress) return;
+    const version = generation.current;
+    latest.current = {...latest.current, [activity]:data};
+    setProgress(latest.current); setSync("Saving…");
+    pending.current = pending.current.catch(() => {}).then(() => saveProgress(user.token, activity, data)).then(() => {
+      if (generation.current === version) setSync("Saved to your account");
+    }).catch(() => { if (generation.current === version) setSync("Save failed. Keep this page open and retry from the dashboard."); });
+  }
+  function recordKim(session) {
+    if (user && progress) persist("kim", {sessions:[...(latest.current.kim?.sessions || []), session]});
+  }
+  function retrySaves() { Object.entries(latest.current).forEach(([key,value]) => persist(key,value)); }
   function openGame(gameNumber) {
+    if (user && !progress) { setActiveGame("dashboard"); return; }
     if (gameNumber === "01") {
       setActiveGame("kim");
     } else if (gameNumber === "02") {
@@ -60,7 +96,7 @@ function App() {
   if (activeGame === "kim") {
     return (
       <main className={dark ? "app night" : "app day"}>
-        <KimGame onBack={closeGame} />
+        <KimGame onBack={closeGame} onComplete={recordKim} />
       </main>
     );
   }
@@ -70,7 +106,7 @@ function App() {
   if (activeGame === "leitner") {
     return (
       <main className={dark ? "app night" : "app day"}>
-        <Leitner onBack={closeGame} />
+        <Leitner onBack={closeGame} accountData={user ? (progress?.leitner || {decks:[],cards:[],history:[]}) : undefined} onSave={user ? data => persist("leitner",data) : undefined} />
       </main>
     );
   }
@@ -79,11 +115,12 @@ function App() {
   if (activeGame === "blurting") {
   return (
     <main className={dark ? "app night" : "app day"}>
-      <Blurting onBack={closeGame} />
+      <Blurting onBack={closeGame} accountData={user ? (progress?.blurting || {topics:[],sessions:[]}) : undefined} onSave={user ? data => persist("blurting",data) : undefined} />
     </main>
   );
 }
 
+  if (activeGame === "dashboard") return <main className={dark ? "app night" : "app day"}><Dashboard user={user} data={progress} sync={sync} onBack={closeGame} onRetry={() => progress ? retrySaves() : setLoadAttempt(n=>n+1)} /></main>;
   // MEMORA HOMEPAGE
 
   return (
@@ -122,12 +159,15 @@ function App() {
             </span>
           </button>
 
-          <button className="login-button">
-            Sign in ↗
+          {user && <button className="login-button" onClick={() => setActiveGame("dashboard")}>Dashboard</button>}
+          <button className="login-button" onClick={() => setAuthOpen(true)}>
+            {user ? "My profile" : "Sign in ↗"}
           </button>
         </div>
       </header>
 
+      {user && sync && <p role="status" style={{fontSize:12, paddingTop:10}}>{sync}</p>}
+      {authOpen && <AuthPanel user={user} setUser={setUser} onClose={() => setAuthOpen(false)} />}
       <section className="hero" id="home">
         <div className="hero-content">
           <div className="eyebrow">

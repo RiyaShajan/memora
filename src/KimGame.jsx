@@ -50,7 +50,7 @@ function ObjectPhoto({ object }) {
   );
 }
 
-function KimGame({ onBack }) {
+function KimGame({ onBack, onComplete }) {
   const [phase, setPhase] = useState("intro"); // intro | loading | observe | recall | result
   const [difficulty, setDifficulty] = useState("medium");
   const [objects, setObjects] = useState([]);
@@ -65,6 +65,8 @@ function KimGame({ onBack }) {
 
   const config = DIFFICULTIES[difficulty];
   const endTimeRef = useRef(0);
+  const startedRef = useRef(0);
+  const submittedRef = useRef(false);
   const roundRef = useRef(0); // ignores a preload that finishes after the player left
   const textareaRef = useRef(null);
 
@@ -105,6 +107,7 @@ function KimGame({ onBack }) {
     const picked = shuffle(OBJECTS).slice(0, config.count);
     const round = ++roundRef.current;
 
+    submittedRef.current = false;
     setObjects(picked);
     setAnswer("");
     setPhase("loading");
@@ -112,6 +115,7 @@ function KimGame({ onBack }) {
     await Promise.all(picked.map(preload));
     if (round !== roundRef.current) return;
 
+    startedRef.current = Date.now();
     endTimeRef.current = Date.now() + config.seconds * 1000;
     setMsLeft(config.seconds * 1000);
     setPhase("observe");
@@ -122,8 +126,11 @@ function KimGame({ onBack }) {
   }
 
   function submitAnswer() {
-    if (!answer.trim()) return;
-    setResults(checkAnswers(answer, objects));
+    if (!answer.trim() || submittedRef.current) return;
+    submittedRef.current = true;
+    const result = checkAnswers(answer, objects);
+    setResults(result);
+    onComplete?.({createdAt:Date.now(), score:result.score, difficulty, durationSeconds:Math.round((Date.now()-startedRef.current)/1000)});
     setPhase("result");
   }
 

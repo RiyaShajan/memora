@@ -13,8 +13,8 @@ import {
   BOX_INTERVALS,
 } from "./LeitnerUtils";
 
-export default function Leitner({ onBack }) {
-  const [data, setData] = useState(loadData);
+export default function Leitner({ onBack, accountData, onSave }) {
+  const [data, setData] = useState(() => accountData ?? loadData());
   const [activeDeck, setActiveDeck] = useState(null);
   const [screen, setScreen] = useState("dashboard");
 
@@ -34,7 +34,9 @@ export default function Leitner({ onBack }) {
 
   useEffect(() => {
     try {
-      saveData(data);
+      if (onSave) {
+        if (data !== accountData) onSave(data);
+      } else saveData(data);
       setStorageError("");
     } catch {
       setStorageError(
@@ -222,6 +224,7 @@ export default function Leitner({ onBack }) {
           ? updatedCard
           : card
       ),
+      sessions: reviewIndex + 1 >= reviewQueue.length ? [...(prev.sessions || []), {createdAt:Date.now(), score:Math.round((sessionCorrect + (remembered ? 1 : 0))/reviewQueue.length*100)}] : (prev.sessions || []),
       history: [
         ...prev.history,
         {

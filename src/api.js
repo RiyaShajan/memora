@@ -31,3 +31,10 @@ export function checkBackendHealth() {
 export function getActivities() {
   return request("/api/activities");
 }
+
+export function registerUser(data) { return request("/api/auth/register", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)}); }
+export function loginUser(data) { return request("/api/auth/login", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)}); }
+export function getCurrentUser(token) { return request("/api/auth/me", {headers:{Authorization:`Bearer ${token}`}}); }
+
+export function getProgress(token) { return request("/api/progress", {headers:{Authorization:`Bearer ${token}`}}); }
+export function saveProgress(token, activity, data) { return request(`/api/progress/${activity}`, {method:"PUT", headers:{Authorization:`Bearer ${token}`, "Content-Type":"application/json"}, body:JSON.stringify({data})}); }

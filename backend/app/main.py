@@ -1,6 +1,7 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.auth import router as auth_router
 
 # Initialize Memora backend
 
@@ -69,3 +70,8 @@ def get_activities():
             }
         ]
     }
+
+app.include_router(auth_router)
+
+from app.progress import router as progress_router
+app.include_router(progress_router)

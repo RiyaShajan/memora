@@ -18,10 +18,10 @@ import {
   TIMER_OPTIONS,
 } from "./BlurtingUtils";
 
-export default function Blurting({ onBack }) {
+export default function Blurting({ onBack, accountData, onSave }) {
   // APPLICATION STATE
 
-  const [data, setData] = useState(loadData);
+  const [data, setData] = useState(() => accountData ?? loadData());
   const [screen, setScreen] = useState("dashboard");
   const [activeTopicId, setActiveTopicId] = useState(null);
   const [storageError, setStorageError] = useState("");
@@ -81,7 +81,9 @@ export default function Blurting({ onBack }) {
 
   useEffect(() => {
     try {
-      saveData(data);
+      if (onSave) {
+        if (data !== accountData) onSave(data);
+      } else saveData(data);
       setStorageError("");
     } catch {
       setStorageError(
